@@ -22,14 +22,14 @@ const supabase = useSupabase
 const sqlite = useSupabase ? null : new Database(path.join(__dirname, "nexus.sqlite"));
 if (sqlite) {
   sqlite.pragma("journal_mode = WAL");
-  sqlite.exec(\`
+  sqlite.exec(`
     CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, instructions TEXT NOT NULL, model TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, key_hash TEXT NOT NULL, prefix TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP, revoked INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, endpoint TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS conversations (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, agent_id TEXT, messages TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-  \`);
+  `);
 }
 
 const storage = {
@@ -143,12 +143,12 @@ async function callModel(messages,model) {
   const key=process.env.AI_API_KEY;
   if(!key) {
     const last=messages.filter(m=>m.role==="user").at(-1)?.content||"your message";
-    return {content:\`Nexus AI demo mode is active. I received: "\${String(last).slice(0,500)}"\\n\\nConnect an OpenAI-compatible provider by setting AI_BASE_URL, AI_API_KEY and AI_MODEL in your environment, then restart the server.\`,model:"nexus-demo"};
+    return {content:`Nexus AI demo mode is active. I received: "${String(last).slice(0,500)}"\n\nConnect an OpenAI-compatible provider by setting AI_BASE_URL, AI_API_KEY and AI_MODEL in your environment, then restart the server.`,model:"nexus-demo"};
   }
   const base=(process.env.AI_BASE_URL||"https://api.openai.com/v1").replace(/\/$/,"");
-  const response=await fetch(base+"/chat/completions",{method:"POST",headers:{"Authorization":\`Bearer \${key}\`,"Content-Type":"application/json"},body:JSON.stringify({model:model||process.env.AI_MODEL||"gpt-4o-mini",messages,temperature:0.7})});
+  const response=await fetch(base+"/chat/completions",{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model:model||process.env.AI_MODEL||"gpt-4o-mini",messages,temperature:0.7})});
   const data=await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error(data.error?.message||\`Provider returned \${response.status}\`);
+  if(!response.ok) throw new Error(data.error?.message||`Provider returned ${response.status}`);
   return {content:data.choices?.[0]?.message?.content||"No response returned.",model:data.model||model};
 }
 
@@ -158,7 +158,7 @@ app.post("/api/setup",async(req,res,next)=>{
   try {
     if(await storage.hasUsers()) return res.status(403).json({error:"Initial setup has already been completed"});
     const {email,password}=req.body||{};
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email||"")||typeof password!=="string"||password.length<10)
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email||"")||typeof password!=="string"||password.length<10)
       return res.status(400).json({error:"Enter a valid email and a password of at least 10 characters"});
     const user=await storage.createUser(email.toLowerCase(),await bcrypt.hash(password,12));
     await createSession(user.id,res); res.json({ok:true});
@@ -237,4 +237,4 @@ app.post("/v1/chat/completions",apiAuth,async(req,res)=>{
 app.get("/api/docs",(req,res)=>res.json({base:"/v1",models:"GET /v1/models",chat:"POST /v1/chat/completions"}));
 app.use((err,req,res,next)=>{console.error("Nexus API error:",err);res.status(500).json({error:"Internal server error"});});
 
-app.listen(PORT,()=>console.log(\`Nexus AI running on port \${PORT} using \${useSupabase?"Supabase":"SQLite"} storage\`));
+app.listen(PORT,()=>console.log(`Nexus AI running on port ${PORT} using ${useSupabase?"Supabase":"SQLite"} storage`));
