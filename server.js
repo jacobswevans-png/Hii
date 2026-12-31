@@ -36,7 +36,7 @@ function userSession(req, res, next) {
   req.user=row; next();
 }
 function apiAuth(req,res,next) {
-  const token=(req.headers.authorization||"").replace(/^Bearer\\s+/i,"");
+  const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,"");
   if(!token) return res.status(401).json({error:{message:"Missing bearer API key",type:"authentication_error"}});
   const rows=db.prepare("SELECT * FROM api_keys WHERE revoked=0").all();
   const found=rows.find(r=>crypto.timingSafeEqual(Buffer.from(r.key_hash,"hex"),Buffer.from(sha(token),"hex")));
@@ -49,7 +49,7 @@ async function callModel(messages, model) {
     const last=messages.filter(m=>m.role==="user").at(-1)?.content || "your message";
     return {content:`Nexus AI demo mode is active. I received: "${String(last).slice(0,500)}"\n\nConnect an OpenAI-compatible provider by setting AI_BASE_URL, AI_API_KEY and AI_MODEL in your environment, then restart the server.`, model:"nexus-demo"};
   }
-  const base=(process.env.AI_BASE_URL||"https://api.openai.com/v1").replace(/\\/$/,"");
+  const base=(process.env.AI_BASE_URL||"https://api.openai.com/v1").replace(/\/$/,"");
   const response=await fetch(base+"/chat/completions",{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model:model||process.env.AI_MODEL||"gpt-4o-mini",messages,temperature:0.7})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(data.error?.message || `Provider returned ${response.status}`);
@@ -60,7 +60,7 @@ app.get("/api/setup-status",(req,res)=>res.json({setup:!!db.prepare("SELECT id F
 app.post("/api/setup",async(req,res)=>{
   if(db.prepare("SELECT id FROM users LIMIT 1").get()) return res.status(403).json({error:"Initial setup has already been completed"});
   const {email,password}=req.body||{};
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email||"")||typeof password!=="string"||password.length<10) return res.status(400).json({error:"Enter a valid email and a password of at least 10 characters"});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email||"")||typeof password!=="string"||password.length<10) return res.status(400).json({error:"Enter a valid email and a password of at least 10 characters"});
   const info=db.prepare("INSERT INTO users(email,password_hash) VALUES(?,?)").run(email.toLowerCase(),await bcrypt.hash(password,12));
   createSession(info.lastInsertRowid,res); res.json({ok:true});
 });
