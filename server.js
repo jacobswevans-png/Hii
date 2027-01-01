@@ -141,18 +141,20 @@ async function createSession(userId,res) {
 }
 async function callModel(messages,model) {
   const key=process.env.AI_API_KEY;
+  const publicModel=model||"npt-1";
+  const providerModel=process.env.AI_MODEL||"gemini-2.5-flash";
   if(!key) {
     const last=messages.filter(m=>m.role==="user").at(-1)?.content||"your message";
-    return {content:`Nexus AI demo mode is active. I received: "${String(last).slice(0,500)}"\n\nConnect an OpenAI-compatible provider by setting AI_BASE_URL, AI_API_KEY and AI_MODEL in your environment, then restart the server.`,model:"nexus-demo"};
+    return {content:`NPT demo mode is active. I received: "${String(last).slice(0,500)}"\n\nConnect the AI provider in the server environment to enable live responses.`,model:publicModel};
   }
   const base=(process.env.AI_BASE_URL||"https://api.openai.com/v1").replace(/\/$/,"");
-  const response=await fetch(base+"/chat/completions",{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model:model||process.env.AI_MODEL||"gpt-4o-mini",messages,temperature:0.7})});
+  const response=await fetch(base+"/chat/completions",{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model:providerModel,messages,temperature:0.7})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(data.error?.message||`Provider returned ${response.status}`);
-  return {content:data.choices?.[0]?.message?.content||"No response returned.",model:data.model||model};
+  return {content:data.choices?.[0]?.message?.content||"No response returned.",model:publicModel};
 }
 
-app.get("/api/status",(req,res)=>res.json({configured:!!process.env.AI_API_KEY,provider:process.env.AI_API_KEY?(process.env.AI_BASE_URL||"OpenAI-compatible provider"):"Demo mode",model:process.env.AI_MODEL||"gpt-4o-mini",storage:useSupabase?"supabase":"sqlite"}));
+app.get("/api/status",(req,res)=>res.json({configured:!!process.env.AI_API_KEY,provider:process.env.AI_API_KEY?(process.env.AI_BASE_URL||"OpenAI-compatible provider"):"Demo mode",model:"npt-1",storage:useSupabase?"supabase":"sqlite"}));
 app.get("/api/setup-status",async(req,res,next)=>{try{res.json({setup:await storage.hasUsers()});}catch(e){next(e);}});
 app.post("/api/setup",async(req,res,next)=>{
   try {
@@ -187,7 +189,7 @@ app.get("/api/dashboard",userSession,async(req,res,next)=>{
       storage.count("api_keys",{user_id:req.user.id,revoked:false}),
       storage.count("usage",{user_id:req.user.id})
     ]);
-    res.json({agents,keys,requests,mode:process.env.AI_API_KEY?"live":"demo",model:process.env.AI_MODEL||"gpt-4o-mini"});
+    res.json({agents,keys,requests,mode:process.env.AI_API_KEY?"live":"demo",model:"npt-1"});
   } catch(e) { next(e); }
 });
 app.get("/api/agents",userSession,async(req,res,next)=>{try{res.json(await storage.listAgents(req.user.id));}catch(e){next(e);}});
@@ -196,7 +198,7 @@ app.post("/api/agents",userSession,async(req,res,next)=>{
     const {name,instructions,model}=req.body||{};
     if(!name?.trim()||!instructions?.trim()) return res.status(400).json({error:"Name and instructions are required"});
     const id=random(12);
-    await storage.insertAgent({id,user_id:req.user.id,name:name.trim().slice(0,60),instructions:instructions.trim().slice(0,8000),model:model||process.env.AI_MODEL||"gpt-4o-mini"});
+    await storage.insertAgent({id,user_id:req.user.id,name:name.trim().slice(0,60),instructions:instructions.trim().slice(0,8000),model:model||"npt-1"});
     res.json({id});
   } catch(e) { next(e); }
 });
@@ -222,7 +224,7 @@ app.post("/api/keys",userSession,async(req,res,next)=>{
 app.delete("/api/keys/:id",userSession,async(req,res,next)=>{try{await storage.revokeKey(req.params.id,req.user.id);res.json({ok:true});}catch(e){next(e);}});
 
 app.get("/v1/models",apiAuth,async(req,res,next)=>{
-  try { await storage.addUsage(req.apiUser.id,"GET /v1/models"); res.json({object:"list",data:[{id:process.env.AI_MODEL||"gpt-4o-mini",object:"model",owned_by:"nexus-ai"},{id:"nexus-demo",object:"model",owned_by:"nexus-ai"}]}); }
+  try { await storage.addUsage(req.apiUser.id,"GET /v1/models"); res.json({object:"list",data:[{id:"npt-1",object:"model",owned_by:"nexus-ai"},{id:"npt-1-mini",object:"model",owned_by:"nexus-ai"},{id:"npt-1-pro",object:"model",owned_by:"nexus-ai"}]}); }
   catch(e) { next(e); }
 });
 app.post("/v1/chat/completions",apiAuth,async(req,res)=>{
